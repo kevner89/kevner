@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gitarre Übungs-App</title>
+<style>
+  body { font-family: Arial, sans-serif; margin:0; padding:0; background:#1e1e1e; color:#fff; }
+  header { background:#111; padding:10px; text-align:center; font-size:24px; }
+  .container { padding:20px; }
+  .riff { border:1px solid #444; margin-bottom:10px; padding:10px; border-radius:8px; }
+  button { margin:5px; padding:8px 12px; border:none; border-radius:4px; cursor:pointer; }
+  input, textarea { width:100%; margin:5px 0; padding:8px; border-radius:4px; border:none; }
+  #metronom { margin-top:20px; text-align:center; }
+  #bpm { font-size:20px; }
+</style>
+</head>
+<body>
+
+<header>Meine Riffs</header>
+<div class="container">
+
+  <div id="riffList"></div>
+
+  <h3>Neues Riff hinzufügen</h3>
+  <input type="text" id="riffTitle" placeholder="Riff-Titel">
+  <textarea id="riffTab" placeholder="Tabulatur"></textarea>
+  <input type="file" id="riffVideo" accept="video/*,audio/*">
+  <button onclick="addRiff()">Riff speichern</button>
+
+  <div id="metronom">
+    <h3>Metronom</h3>
+    <p id="bpm">BPM: <span id="currentBpm">100</span></p>
+    <button onclick="startMetronom()">Start</button>
+    <button onclick="stopMetronom()">Stop</button>
+    <br>
+    <label>Schrittzeit (s) für +5 BPM: <input type="number" id="stepTime" value="25"></label>
+    <label>Start BPM: <input type="number" id="startBpm" value="100"></label>
+  </div>
+
+</div>
+
+<script>
+let riffs = [];
+let metronomInterval;
+let bpm = 100;
+
+function addRiff() {
+  const title = document.getElementById('riffTitle').value;
+  const tab = document.getElementById('riffTab').value;
+  const videoFile = document.getElementById('riffVideo').files[0];
+  
+  if(!title) return alert('Bitte Titel eingeben');
+  
+  const riff = { title, tab, videoFile };
+  riffs.push(riff);
+  renderRiffs();
+  
+  // Felder leeren
+  document.getElementById('riffTitle').value = '';
+  document.getElementById('riffTab').value = '';
+  document.getElementById('riffVideo').value = '';
+}
+
+function renderRiffs() {
+  const list = document.getElementById('riffList');
+  list.innerHTML = '';
+  riffs.forEach((r, index) => {
+    const div = document.createElement('div');
+    div.className = 'riff';
+    div.innerHTML = `<strong>${r.title}</strong><pre>${r.tab}</pre>` +
+      (r.videoFile ? `<p>Video/Audio: ${r.videoFile.name}</p>` : '') +
+      `<button onclick="playVideo(${index})">Video abspielen</button>`;
+    list.appendChild(div);
+  });
+}
+
+function playVideo(index) {
+  const file = riffs[index].videoFile;
+  if(!file) return alert('Keine Datei vorhanden');
+  const url = URL.createObjectURL(file);
+  const video = document.createElement(file.type.includes('video') ? 'video' : 'audio');
+  video.src = url;
+  video.controls = true;
+  video.autoplay = true;
+  document.body.appendChild(video);
+}
+
+// Metronom
+function startMetronom() {
+  stopMetronom();
+  bpm = parseInt(document.getElementById('startBpm').value) || 100;
+  const stepTime = parseInt(document.getElementById('stepTime').value) * 1000 || 25000;
+  const increment = 5;
+
+  document.getElementById('currentBpm').innerText = bpm;
+
+  metronomInterval = setInterval(() => {
+    // Klick-Sound
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioCtx.createOscillator();
+    oscillator.connect(audioCtx.destination);
+    oscillator.type = 'square';
+    oscillator.frequency.value = 1000;
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.05);
+
+    // Nach Schrittzeit BPM erhöhen
+    stepTimeCounter += 100;
+    if(stepTimeCounter >= stepTime) {
+      bpm += increment;
+      document.getElementById('currentBpm').innerText = bpm;
+      stepTimeCounter = 0;
+    }
+  }, 100); // 100ms Tick für Klick
+  var stepTimeCounter = 0;
+}
+
+function stopMetronom() {
+  clearInterval(metronomInterval);
+}
+</script>
+
+</body>
+</html>
